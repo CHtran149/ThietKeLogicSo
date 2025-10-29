@@ -1,6 +1,6 @@
 // uart_rx_hamming13.v
 // UART receiver with Hamming (13,8) SECDED decoding
-// Receives: 1 start, 13 data bits (LSB-first), 1 stop
+// Receives 2 bytes for each 13-bit codeword (standard 8N1)
 
 module uart_rx_hamming13 #(
     parameter CLKS_PER_BIT = 8
@@ -24,14 +24,19 @@ module uart_rx_hamming13 #(
     reg [2:0] state;
     reg [15:0] clk_count;
     reg [3:0] bit_index;
-    reg [12:0] rx_shift;
+    reg [15:0] rx_word;  // 16-bit word received
+    reg        receiving_high_byte;
 
     // instantiate decoder
     wire [7:0] decoded_data;
     wire       se, de;
+    wire [12:0] code_in;
+
+    // assemble 13-bit codeword from rx_word
+    assign code_in = {rx_word[15:8], rx_word[7:3]};
 
     hamming13_decoder decoder_inst (
-        .code_in(rx_shift),
+        .code_in(code_in),
         .data_out(decoded_data),
         .single_error(se),
         .double_error(de)
@@ -42,16 +47,17 @@ module uart_rx_hamming13 #(
             state <= IDLE;
             clk_count <= 0;
             bit_index <= 0;
-            rx_shift <= 0;
+            rx_word <= 16'd0;
             rx_done <= 0;
             single_error <= 0;
             double_error <= 0;
             data_out <= 8'd0;
+            receiving_high_byte <= 1'b1;
         end else begin
             case (state)
                 IDLE: begin
                     rx_done <= 1'b0;
-                    if (rx_serial == 1'b0) begin // start bit detected
+                    if (rx_serial == 1'b0) begin
                         state <= START_BIT;
                         clk_count <= 0;
                     end
@@ -64,7 +70,7 @@ module uart_rx_hamming13 #(
                             bit_index <= 0;
                             state <= DATA_BITS;
                         end else
-                            state <= IDLE; // false start
+                            state <= IDLE;
                     end else
                         clk_count <= clk_count + 1;
                 end
@@ -74,8 +80,12 @@ module uart_rx_hamming13 #(
                         clk_count <= clk_count + 1;
                     else begin
                         clk_count <= 0;
-                        rx_shift[bit_index] <= rx_serial;
-                        if (bit_index < 12)
+                        if (receiving_high_byte)
+                            rx_word[15 - bit_index] <= rx_serial;
+                        else
+                            rx_word[7 - bit_index] <= rx_serial;
+
+                        if (bit_index < 7)
                             bit_index <= bit_index + 1;
                         else begin
                             bit_index <= 0;
@@ -89,11 +99,17 @@ module uart_rx_hamming13 #(
                         clk_count <= clk_count + 1;
                     else begin
                         clk_count <= 0;
-                        data_out <= decoded_data;
-                        single_error <= se;
-                        double_error <= de;
-                        rx_done <= 1'b1;
-                        state <= CLEANUP;
+                        if (receiving_high_byte) begin
+                            receiving_high_byte <= 1'b0;
+                            state <= START_BIT; // start receiving low byte
+                        end else begin
+                            receiving_high_byte <= 1'b1;
+                            data_out <= decoded_data;
+                            single_error <= se;
+                            double_error <= de;
+                            rx_done <= 1'b1;
+                            state <= CLEANUP;
+                        end
                     end
                 end
 

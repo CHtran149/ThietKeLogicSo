@@ -39,35 +39,40 @@ module tb_full_system_13;
     reg tx_start = 0;
     reg [7:0] tx_data = 0;
     wire tx_serial;
-    wire tx_done;
-    wire [12:0] codeword_out; // đọc codeword từ TX
+    wire tx_busy;
 
     reg serial_corrupt = 0;
     wire serial_line;
     assign serial_line = tx_serial ^ serial_corrupt;
 
     wire [7:0] rx_data;
-    wire rx_done;
+    wire [3:0] dec_out;
     wire single_err, double_err;
 
     //==================================================================
-    // Instantiate UART Hamming13 modules
+    // Instantiate UART + Hamming(13,8) modules
     //==================================================================
     uart_tx_hamming13 #(.CLKS_PER_BIT(BIT_CYCLES)) uart_tx_inst (
         .clk(clk), .rst_n(~rst), .data_in(tx_data), .tx_start(tx_start),
-        .tx_serial(tx_serial), .tx_done(tx_done),
+        .tx_serial(tx_serial)
     );
 
     uart_rx_hamming13 #(.CLKS_PER_BIT(BIT_CYCLES)) uart_rx_inst (
         .clk(clk), .rst_n(~rst), .rx_serial(serial_line),
-        .data_out(rx_data), .rx_done(rx_done),
-        .single_error(single_err), .double_error(double_err)
+        .data_out(rx_data), .single_error(single_err), .double_error(double_err)
     );
+
+    hamming_encoder enc_inst(.data_in(tx_data[7:0]), .code_out(encoded_bytes[0]));
+    hamming_decoder dec_inst(.code_in(rx_data), .data_out(dec_out),
+                             .single_error(single_err), .double_error(double_err));
 
     //==================================================================
     // INITIAL BLOCK
     //==================================================================
     initial begin
+        $dumpfile("tb_full_system_13.vcd");
+        $dumpvars(0, tb_full_system_13);
+
         // Padding dữ liệu
         padded_data = 0;
         padded_data[ACTUAL_BITS-1:0] = actual_data;
@@ -82,7 +87,7 @@ module tb_full_system_13;
         for (i = 0; i < groups; i = i + 1) begin
             tx_data = tx_bytes[i];
             #20; // delay để encoder cập nhật
-            encoded_bytes[i] = codeword_out;
+            encoded_bytes[i] = enc_inst.code_out;
         end
 
         // Reset
@@ -112,43 +117,45 @@ module tb_full_system_13;
     task send_all_bytes;
         input integer error_mode;
         integer k;
-        begin
-            for (k = 0; k < groups; k = k + 1) begin
-                tx_data = tx_bytes[k];
-                @(negedge clk);
-                tx_start = 1;
-                @(negedge clk);
-                tx_start = 0;
+        integer err_bit1, err_bit2;
+    begin
+        for (k = 0; k < groups; k = k + 1) begin
+            tx_data = tx_bytes[k];
+            @(negedge clk);
+            while (tx_busy) @(negedge clk);
+            tx_start = 1;
+            @(negedge clk);
+            tx_start = 0;
 
-                // Wait until TX finishes
-                wait (tx_done == 1);
+            // Inject lỗi nếu cần
+            serial_corrupt = 0;
+            if (error_mode == 1) begin
+                err_bit1 = $urandom_range(0,12);
+                serial_corrupt = 1'b1;
+                #(BIT_TIME_NS * err_bit1 / 13);
+                serial_corrupt = 0;
+            end else if (error_mode == 2) begin
+                err_bit1 = $urandom_range(0,12);
+                do begin
+                    err_bit2 = $urandom_range(0,12);
+                end while (err_bit2 == err_bit1);
 
-                // Inject errors if requested
-                if (error_mode == 1) begin
-                    // Single-bit error: giữa codeword
-                    serial_corrupt = 1;
-                    #(BIT_TIME_NS/2);
-                    serial_corrupt = 0;
-                end else if (error_mode == 2) begin
-                    // Double-bit error: 2 vị trí khác nhau
-                    serial_corrupt = 1;
-                    #(BIT_TIME_NS/2);
-                    serial_corrupt = 0;
-                    #(BIT_TIME_NS);
-                    serial_corrupt = 1;
-                    #(BIT_TIME_NS/2);
-                    serial_corrupt = 0;
-                end
-
-                // Wait until RX finishes
-                wait (rx_done == 1);
-                $display("Sent byte #%0d: 0x%02h  Encoded=0x%03h  RX=0x%02h  single_err=%b double_err=%b",
-                         k, tx_bytes[k], encoded_bytes[k], rx_data, single_err, double_err);
-
-                // Small delay between bytes
-                #(BIT_TIME_NS*2);
+                serial_corrupt = 1'b1;
+                #(BIT_TIME_NS * err_bit1 / 13);
+                serial_corrupt = 0;
+                #(BIT_TIME_NS * err_bit2 / 13);
+                serial_corrupt = 1'b1;
+                #(BIT_TIME_NS / 10);
+                serial_corrupt = 0;
             end
+
+            #1; // delay cho decoder
+            $display("Sent byte #%0d: 0x%02h Encoded=0x%03h RX=0x%02h decoded_nibble=0x%01h single_err=%b double_err=%b",
+                     k, tx_bytes[k], encoded_bytes[k], rx_data, dec_out, single_err, double_err);
+
+            #(BIT_TIME_NS*2);
         end
+    end
     endtask
 
 endmodule

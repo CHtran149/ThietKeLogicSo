@@ -1,0 +1,13 @@
+# Lock/temp files từ ModelSim/Quartus
+*.flock
+*.lck
+*.rpt
+*.qdb
+*.qsf
+*.sof
+
+# Thêm các thư mục tạm
+/BTL_UART_138/db/
+/BTL_UART_138/work/
+/BTL_UART_138/output_files/
+/BTL_UART_138/simulation/modelsim/

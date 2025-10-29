@@ -1,6 +1,6 @@
 // uart_tx_hamming13.v
 // UART transmitter with Hamming (13,8) encoding
-// Sends: 1 start bit (0), 13 encoded bits (LSB-first), 1 stop bit (1)
+// Uses standard 8N1 UART: 2 bytes sent for 13-bit codeword
 
 module uart_tx_hamming13 #(
     parameter CLKS_PER_BIT = 8
@@ -10,7 +10,7 @@ module uart_tx_hamming13 #(
     input  [7:0] data_in,      // raw data byte
     input        tx_start,     // pulse to start transmission
     output reg   tx_serial,    // UART TX line
-    output reg   tx_done       // goes high when transmission completes
+    output reg   tx_done       // goes high when 2 bytes transmitted
 );
 
     // --- Internal states
@@ -23,7 +23,8 @@ module uart_tx_hamming13 #(
     reg [2:0] state;
     reg [3:0] bit_index;
     reg [15:0] clk_count;
-    reg [12:0] codeword; // encoded 13-bit frame
+    reg [15:0] tx_word;   // 16-bit word to send (2 bytes)
+    reg        sending_high_byte;
 
     // --- instantiate encoder
     wire [12:0] encoded_bits;
@@ -32,6 +33,11 @@ module uart_tx_hamming13 #(
         .code_out(encoded_bits)
     );
 
+    // Prepare 16-bit word from 13-bit codeword
+    always @(*) begin
+        tx_word = {encoded_bits[12:5], encoded_bits[4:0], 3'b000}; // high byte: 8 MSB, low byte: 5 LSB + 3 padding
+    end
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state <= IDLE;
@@ -39,36 +45,37 @@ module uart_tx_hamming13 #(
             tx_done <= 1'b0;
             clk_count <= 0;
             bit_index <= 0;
-            codeword <= 13'd0;
+            sending_high_byte <= 1'b1;
         end else begin
             case (state)
                 IDLE: begin
                     tx_serial <= 1'b1;
                     tx_done <= 1'b0;
                     if (tx_start) begin
-                        codeword <= encoded_bits;
+                        sending_high_byte <= 1'b1;
+                        bit_index <= 0;
+                        clk_count <= 0;
                         state <= START_BIT;
                     end
                 end
 
                 START_BIT: begin
-                    tx_serial <= 1'b0; // start bit
+                    tx_serial <= 1'b0;
                     if (clk_count < CLKS_PER_BIT - 1)
                         clk_count <= clk_count + 1;
                     else begin
                         clk_count <= 0;
                         state <= DATA_BITS;
-                        bit_index <= 0;
                     end
                 end
 
                 DATA_BITS: begin
-                    tx_serial <= codeword[bit_index]; // send LSB-first
+                    tx_serial <= sending_high_byte ? tx_word[15 - bit_index] : tx_word[7 - bit_index];
                     if (clk_count < CLKS_PER_BIT - 1)
                         clk_count <= clk_count + 1;
                     else begin
                         clk_count <= 0;
-                        if (bit_index < 12)
+                        if (bit_index < 7)
                             bit_index <= bit_index + 1;
                         else begin
                             bit_index <= 0;
@@ -83,8 +90,13 @@ module uart_tx_hamming13 #(
                         clk_count <= clk_count + 1;
                     else begin
                         clk_count <= 0;
-                        state <= CLEANUP;
-                        tx_done <= 1'b1;
+                        if (sending_high_byte) begin
+                            sending_high_byte <= 1'b0;
+                            state <= START_BIT; // start sending low byte
+                        end else begin
+                            state <= CLEANUP;
+                            tx_done <= 1'b1;
+                        end
                     end
                 end
 
