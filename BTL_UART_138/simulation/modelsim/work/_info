@@ -1,0 +1,110 @@
+m255
+K4
+z2
+13
+!s112 1.1
+!i10d 8192
+!i10e 25
+!i10f 100
+cModel Technology
+Z0 dE:/Nam4Ki1/Logic/BTL_UART_138/simulation/modelsim
+vhamming13_decoder
+Z1 !s110 1761701447
+!i10b 1
+!s100 :^gSi]B7?T[JzF51]]9bg2
+IDXVJ;^Y@9YJc^QQzhHHO`0
+Z2 VDg1SIo80bB@j0V0VzS_@n1
+R0
+w1761697780
+8E:/Nam4Ki1/Logic/BTL_UART_138/hamming13_decoder.v
+FE:/Nam4Ki1/Logic/BTL_UART_138/hamming13_decoder.v
+L0 6
+Z3 OV;L;10.5b;63
+r1
+!s85 0
+31
+Z4 !s108 1761701447.000000
+!s107 E:/Nam4Ki1/Logic/BTL_UART_138/hamming13_decoder.v|
+!s90 -reportprogress|300|E:/Nam4Ki1/Logic/BTL_UART_138/hamming13_decoder.v|
+!i113 1
+Z5 tCvgOpt 0
+vhamming13_encoder
+R1
+!i10b 1
+!s100 B]XMZe>8EEJ5DUg>dlbYY3
+IY=Ic5AkmicH45BJo`4W==3
+R2
+R0
+w1761697758
+8E:/Nam4Ki1/Logic/BTL_UART_138/hamming13_encoder.v
+FE:/Nam4Ki1/Logic/BTL_UART_138/hamming13_encoder.v
+L0 5
+R3
+r1
+!s85 0
+31
+R4
+!s107 E:/Nam4Ki1/Logic/BTL_UART_138/hamming13_encoder.v|
+!s90 -reportprogress|300|E:/Nam4Ki1/Logic/BTL_UART_138/hamming13_encoder.v|
+!i113 1
+R5
+vtb_full_system_13
+R1
+!i10b 1
+!s100 X:D@mfk8ZiY_EkXGdOkl<2
+Ih<jfL3GCbde[fH8e`bJXI0
+R2
+R0
+w1761701417
+8E:/Nam4Ki1/Logic/BTL_UART_138/tb_full_system_13.v
+FE:/Nam4Ki1/Logic/BTL_UART_138/tb_full_system_13.v
+L0 4
+R3
+r1
+!s85 0
+31
+R4
+!s107 E:/Nam4Ki1/Logic/BTL_UART_138/tb_full_system_13.v|
+!s90 -reportprogress|300|E:/Nam4Ki1/Logic/BTL_UART_138/tb_full_system_13.v|
+!i113 1
+R5
+vuart_rx_hamming13
+R1
+!i10b 1
+!s100 7P=eccMfM]HMhla@?c[5n3
+IG9VoCHkmTa2]`DidW0nFX3
+R2
+R0
+w1761698416
+8E:/Nam4Ki1/Logic/BTL_UART_138/uart_rx_hamming13.v
+FE:/Nam4Ki1/Logic/BTL_UART_138/uart_rx_hamming13.v
+L0 5
+R3
+r1
+!s85 0
+31
+R4
+!s107 E:/Nam4Ki1/Logic/BTL_UART_138/uart_rx_hamming13.v|
+!s90 -reportprogress|300|E:/Nam4Ki1/Logic/BTL_UART_138/uart_rx_hamming13.v|
+!i113 1
+R5
+vuart_tx_hamming13
+R1
+!i10b 1
+!s100 _JMS_:GS^[h5cO[P7NmVh1
+Ij`B83DC:aENSb7AFR6l_11
+R2
+R0
+w1761698399
+8E:/Nam4Ki1/Logic/BTL_UART_138/uart_tx_hamming13.v
+FE:/Nam4Ki1/Logic/BTL_UART_138/uart_tx_hamming13.v
+L0 5
+R3
+r1
+!s85 0
+31
+R4
+!s107 E:/Nam4Ki1/Logic/BTL_UART_138/uart_tx_hamming13.v|
+!s90 -reportprogress|300|E:/Nam4Ki1/Logic/BTL_UART_138/uart_tx_hamming13.v|
+!i113 1
+R5
